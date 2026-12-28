@@ -15,6 +15,21 @@ public class User
 
     private User() { }
 
+    /// <summary>Conta desativada (o próprio usuário pediu a exclusão): os dados ficam, o acesso não.</summary>
+    public void Deactivate()
+    {
+        if (!IsActive) return;
+        IsActive  = false;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void Reactivate()
+    {
+        if (IsActive) return;
+        IsActive  = true;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public static User Create(Person.Person person) => Create(person, Guid.NewGuid());
 
     /// <summary>Usuário com o id da conta no ArkaPro.Auth.Api (o mesmo nos dois serviços).</summary>

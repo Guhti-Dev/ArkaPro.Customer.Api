@@ -54,6 +54,13 @@ public static class DependencyInjection
             http.Timeout = TimeSpan.FromSeconds(40);
         });
         services.AddSingleton<IManagerLinkStatus, ManagerLinkStatus>();
+        // Recursos e módulos ligados (Clientes só com algum módulo que usa clientes)
+        services.AddHttpClient<IFeatureGate, ManagerFeatureGate>(http =>
+        {
+            if (!string.IsNullOrWhiteSpace(manager.BaseUrl))
+                http.BaseAddress = new Uri(manager.BaseUrl.TrimEnd('/') + "/");
+            http.Timeout = TimeSpan.FromSeconds(3);
+        });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IClientRepository, ClientRepository>();
@@ -65,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<UserProvisioning>();
         services.AddScoped<ClientDirectory>();
         services.AddScoped<CustomerPurge>();
+        services.AddScoped<UserLifecycle>();
 
         // ArkaPro.Business.Api: unidade → empresa e unidades do usuário (sessão)
         services.Configure<PeerSettings>("Business", configuration.GetSection("Business"));

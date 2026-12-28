@@ -73,13 +73,35 @@ public class InternalAppController : ControllerBase
     private readonly UserProvisioning _provisioning;
     private readonly IDocumentRepository _documents;
     private readonly ClientDirectory _directory;
+    private readonly UserLifecycle _lifecycle;
 
-    public InternalAppController(UserProvisioning provisioning, IDocumentRepository documents, ClientDirectory directory)
+    public InternalAppController(UserProvisioning provisioning, IDocumentRepository documents, ClientDirectory directory, UserLifecycle lifecycle)
     {
         _provisioning = provisioning;
         _documents    = documents;
         _directory    = directory;
+        _lifecycle    = lifecycle;
     }
+
+    /// <summary>Desativa o usuário (exclusão da própria conta: os dados ficam). Idempotente.</summary>
+    [HttpPost("app/users/{userId:guid}/deactivate")]
+    public async Task<IActionResult> Deactivate(Guid userId, CancellationToken ct) =>
+        await _lifecycle.SetActiveAsync(userId, active: false, ct) ? NoContent() : NotFound();
+
+    /// <summary>Reativa o usuário (painel). Idempotente.</summary>
+    [HttpPost("app/users/{userId:guid}/reactivate")]
+    public async Task<IActionResult> Reactivate(Guid userId, CancellationToken ct) =>
+        await _lifecycle.SetActiveAsync(userId, active: true, ct) ? NoContent() : NotFound();
+
+    /// <summary>O que a exclusão do usuário apagaria aqui (nada muda).</summary>
+    [HttpGet("app/users/{userId:guid}/deletion-preview")]
+    public async Task<IActionResult> DeletionPreview(Guid userId, CancellationToken ct) =>
+        await _lifecycle.PurgeAsync(userId, execute: false, ct) is { } result ? Ok(result) : NotFound();
+
+    /// <summary>Apaga o usuário de vez: USUARIO, PESSOA (se não for cliente de ninguém), contatos, endereços, documentos e foto.</summary>
+    [HttpDelete("app/users/{userId:guid}")]
+    public async Task<IActionResult> Purge(Guid userId, CancellationToken ct) =>
+        await _lifecycle.PurgeAsync(userId, execute: true, ct) is { } result ? Ok(result) : NotFound();
 
     /// <summary>Usuário já criado? (o Auth repete o cadastro depois de uma resposta perdida)</summary>
     [HttpGet("app/users/{userId:guid}")]

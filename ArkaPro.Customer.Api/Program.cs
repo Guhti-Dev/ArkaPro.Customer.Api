@@ -128,6 +128,7 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<SubscriptionRequiredMiddleware>();   // depois da autorização: precisa do usuário
+app.UseMiddleware<ClientsModuleMiddleware>();          // sem módulo que usa clientes: 403 module_disabled
 app.MapControllers();
 // "/health": só o estado (para monitoramento). "/health/details": estado, cache e a importação.
 app.MapHealthChecks("/health");
