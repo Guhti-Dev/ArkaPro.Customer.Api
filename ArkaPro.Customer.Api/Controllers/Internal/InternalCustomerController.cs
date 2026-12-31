@@ -16,13 +16,8 @@ namespace ArkaPro.Customer.Api.Controllers.Internal;
 public class InternalCustomerController : ControllerBase
 {
     private readonly ClientDirectory _directory;
-    private readonly IDocumentRepository _documents;
 
-    public InternalCustomerController(ClientDirectory directory, IDocumentRepository documents)
-    {
-        _directory = directory;
-        _documents = documents;
-    }
+    public InternalCustomerController(ClientDirectory directory) => _directory = directory;
 
     /// <summary>Cliente com contatos, documento e primeiro endereço (404 se não existe).</summary>
     [HttpGet("clients/{clientId:guid}")]
@@ -54,10 +49,6 @@ public class InternalCustomerController : ControllerBase
     public async Task<List<Guid>> ActiveUsers([FromBody] List<Guid> userIds, CancellationToken ct) =>
         await _directory.FilterActiveUsersAsync(userIds ?? [], ct);
 
-    /// <summary>Documento já cadastrado para alguma pessoa?</summary>
-    [HttpGet("documents/exists")]
-    public async Task<IActionResult> DocumentExists([FromQuery] string number, CancellationToken ct) =>
-        Ok(new { exists = !string.IsNullOrWhiteSpace(number) && await _documents.IsDocumentExist(number, ct) });
 }
 
 /// <summary>
@@ -118,10 +109,13 @@ public class InternalAppController : ControllerBase
             ? StatusCode(StatusCodes.Status201Created, new { userId = request.UserId })
             : Ok(new { userId = request.UserId });
 
-    /// <summary>Documento já cadastrado para alguma pessoa? (CPF do cadastro)</summary>
+    /// <summary>
+    /// CPF do cadastro de conta: já é de algum USUÁRIO? Clientes das empresas não contam
+    /// (cliente e usuário são pessoas diferentes; o cliente de uma empresa pode criar a própria conta).
+    /// </summary>
     [HttpGet("app/documents/exists")]
     public async Task<IActionResult> DocumentExists([FromQuery] string number, CancellationToken ct) =>
-        Ok(new { exists = !string.IsNullOrWhiteSpace(number) && await _documents.IsDocumentExist(number, ct) });
+        Ok(new { exists = !string.IsNullOrWhiteSpace(number) && await _documents.UserDocumentExistsAsync(number, null, ct) });
 }
 
 /// <summary>Só o Business: exclusão de empresa.</summary>

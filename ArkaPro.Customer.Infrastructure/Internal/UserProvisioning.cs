@@ -4,6 +4,7 @@ using ArkaPro.Customer.Domain.Entity.Contact;
 using ArkaPro.Customer.Domain.Entity.Document;
 using ArkaPro.Customer.Domain.Entity.Person;
 using ArkaPro.Customer.Domain.Exceptions;
+using ArkaPro.Customer.Domain.Interfaces;
 using ArkaPro.Customer.Infrastructure.Persistence;
 
 using UserEntity = ArkaPro.Customer.Domain.Entity.User.User;
@@ -17,8 +18,13 @@ namespace ArkaPro.Customer.Infrastructure.Internal;
 public sealed class UserProvisioning
 {
     private readonly AppDbContext _db;
+    private readonly IDocumentRepository _documents;
 
-    public UserProvisioning(AppDbContext db) => _db = db;
+    public UserProvisioning(AppDbContext db, IDocumentRepository documents)
+    {
+        _db        = db;
+        _documents = documents;
+    }
 
     /// <returns>true se criou; false se o usuário já existia.</returns>
     public async Task<bool> ProvisionAsync(ProvisionUserRequest request, CancellationToken ct)
@@ -28,6 +34,12 @@ public sealed class UserProvisioning
         if (string.IsNullOrWhiteSpace(request.Email)) throw new DomainException("E-mail obrigatório.");
 
         if (await _db.Users.AnyAsync(u => u.Id == request.UserId, ct)) return false;
+
+        // Uma conta por documento (o App já conferiu; aqui cobre dois cadastros ao mesmo tempo).
+        // Cliente de empresa com o mesmo CPF não conta: é outra pessoa.
+        foreach (var doc in request.Documents ?? [])
+            if (await _documents.UserDocumentExistsAsync(doc.Number, request.UserId, ct))
+                throw new DomainException("Este documento já está cadastrado");
 
         var person = Person.Create(request.FullName);
 
